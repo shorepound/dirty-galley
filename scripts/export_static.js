@@ -32,6 +32,9 @@ function normalizeRow(r) {
     type: get('Inspection Type'),
     result: get('Inspection Disposition'),
     violations: get('Number of Total Violations'),
+    violationsHigh: get('Number of High Priority Violations'),
+    violationsIntermediate: get('Number of Intermediate Violations'),
+    violationsBasic: get('Number of Basic Violations'),
   }
 }
 

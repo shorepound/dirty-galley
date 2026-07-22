@@ -11,6 +11,9 @@ export type InspectionRecord = {
   type: string
   result: string
   violations: string
+  violationsHigh: string
+  violationsIntermediate: string
+  violationsBasic: string
 }
 
 export const getBusinessName = (r: InspectionRecord) => r.business
@@ -21,6 +24,30 @@ export const getCounty = (r: InspectionRecord) => r.county
 export const getInspectionDate = (r: InspectionRecord) => r.date
 export const getResult = (r: InspectionRecord) => r.result
 export const getViolationCount = (r: InspectionRecord) => r.violations
+export const getHighPriorityCount = (r: InspectionRecord) => r.violationsHigh
+export const getIntermediateCount = (r: InspectionRecord) => r.violationsIntermediate
+export const getBasicCount = (r: InspectionRecord) => r.violationsBasic
+
+// The DBPR extracts use a fixed set of ~12 disposition strings. Rather than
+// hardcode guesses about undocumented violation codes, we classify the
+// (documented, human-readable) disposition text into 3 buckets so the UI can
+// badge/filter by how serious the outcome was.
+export type DispositionCategory = 'ok' | 'warning' | 'critical'
+
+export function getDispositionCategory(result: string): DispositionCategory {
+  const r = result.toLowerCase()
+  if (r.includes('not complied')) return 'critical'
+  if (r.includes('complied')) return 'ok'
+  if (r.includes('emergency') || r.includes('administrative') || r.includes('admin.')) return 'critical'
+  if (r.includes('warning') || r.includes('pending') || r.includes('extension')) return 'warning'
+  return 'ok'
+}
+
+export const DISPOSITION_CATEGORY_LABELS: Record<DispositionCategory, string> = {
+  ok: 'Resolved / no action',
+  warning: 'Warning / pending',
+  critical: 'Critical / emergency',
+}
 
 
 // The data is fetched once as a static JSON file (generated at build/refresh time
@@ -70,6 +97,7 @@ export type SearchParams = {
   query?: string
   county?: string
   zip?: string
+  disposition?: DispositionCategory | ''
   sortField?: SortField
   sortDir?: SortDir
   page?: number
@@ -96,6 +124,7 @@ export async function searchInspections(params: SearchParams = {}): Promise<Insp
     query = '',
     county = '',
     zip = '',
+    disposition = '',
     sortField,
     sortDir = 'asc',
     page = 1,
@@ -110,6 +139,7 @@ export async function searchInspections(params: SearchParams = {}): Promise<Insp
   if (q) filtered = filtered.filter(r => getBusinessName(r).toLowerCase().includes(q))
   if (countyQ) filtered = filtered.filter(r => getCounty(r).toLowerCase() === countyQ)
   if (zipQ) filtered = filtered.filter(r => getZip(r).startsWith(zipQ))
+  if (disposition) filtered = filtered.filter(r => getDispositionCategory(getResult(r)) === disposition)
 
   if (sortField) {
     const getter = SORT_GETTERS[sortField]
