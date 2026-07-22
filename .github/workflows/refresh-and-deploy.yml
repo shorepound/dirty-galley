@@ -1,0 +1,42 @@
+name: Refresh data and deploy to DreamHost
+
+# Rebuilds the static site (fresh inspection data) and rsyncs it to DreamHost
+# shared hosting every night. Requires these repository secrets:
+#   DREAMHOST_HOST   e.g. myserver.dreamhost.com
+#   DREAMHOST_USER   your shell user
+#   DREAMHOST_PATH   absolute path to the domain's web root, e.g. /home/user/example.com
+#   DREAMHOST_SSH_KEY  private key with access to that account (no passphrase)
+
+on:
+  schedule:
+    - cron: '0 8 * * *' # daily at 08:00 UTC
+  workflow_dispatch: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (refreshes inspection data, then builds frontend)
+        run: npm run build
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DREAMHOST_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.DREAMHOST_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Sync dist/ to DreamHost
+        run: |
+          rsync -avz --delete \
+            -e "ssh -i ~/.ssh/deploy_key" \
+            dist/ "${{ secrets.DREAMHOST_USER }}@${{ secrets.DREAMHOST_HOST }}:${{ secrets.DREAMHOST_PATH }}/"
